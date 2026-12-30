@@ -30,6 +30,12 @@ const getBodyHash = (sql: string, strippedSql: string): string => {
   return computed;
 };
 
+const stringifyValues = (values: readonly PrimitiveValueExpression[]): string => {
+  return JSON.stringify(values, (_key, value) =>
+    typeof value === "bigint" ? { $bigint: String(value) } : value,
+  );
+};
+
 /**
  * Fast serialization for primitive values.
  * For small arrays, avoids JSON.stringify overhead.
@@ -61,14 +67,14 @@ const serializeValues = (values: readonly PrimitiveValueExpression[]): string =>
         result += "b" + value;
       } else {
         // Fallback for Buffer or other types
-        return JSON.stringify(values);
+        return stringifyValues(values);
       }
     }
 
     return result;
   }
 
-  return JSON.stringify(values);
+  return stringifyValues(values);
 };
 
 export type ExtractedCacheAttributes = {

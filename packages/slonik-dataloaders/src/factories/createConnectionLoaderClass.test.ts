@@ -580,6 +580,45 @@ describe("createConnectionLoaderClass", { sequential: true }, () => {
     expect(getNodeIds(resultsB.edges)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
+  it("caches records loaded using a bigint", async () => {
+    const loader = new PersonConnectionLoader(pool);
+    const loadById = (value: bigint) =>
+      loader.load({
+        where: ({ id }) => sql.fragment`${id} = ${value}`,
+      });
+
+    const resultsA = await loadById(1n);
+    const resultsB = await loadById(1n);
+    const resultsC = await loadById(2n);
+
+    expect(countTaggedQueries("@edges-query")).toEqual(2);
+
+    expect(getNodeIds(resultsA.edges)).toEqual([1]);
+    expect(getNodeIds(resultsB.edges)).toEqual([1]);
+    expect(getNodeIds(resultsC.edges)).toEqual([2]);
+  });
+
+  it("does not confuse a bigint with a string in the cache", async () => {
+    const CodeConnectionLoader = createConnectionLoaderClass({
+      query: sql.type(z.object({ code: z.string() }))`
+        SELECT code
+        FROM (VALUES ('2'), ('2n')) AS t(code)
+      `,
+    });
+
+    const loader = new CodeConnectionLoader(pool);
+    const loadByCode = (value: bigint | string) =>
+      loader.load({
+        where: ({ code }) => sql.fragment`${code} = ${value}`,
+      });
+
+    const resultsA = await loadByCode("2n");
+    const resultsB = await loadByCode(2n);
+
+    expect(resultsA.edges.map(({ node }) => node.code)).toEqual(["2n"]);
+    expect(resultsB.edges.map(({ node }) => node.code)).toEqual(["2"]);
+  });
+
   it("gets the count", async () => {
     const loader = new PersonConnectionLoader(pool);
     const result = await loader.load({

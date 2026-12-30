@@ -309,15 +309,18 @@ export const createConnectionLoaderClass = <T extends StandardSchemaV1>(config: 
               ? getRequestedFields(info)
               : new Set(["edges", "pageInfo"]);
 
-            return JSON.stringify({
-              cursor,
-              limit,
-              offset,
-              orderBy: orderBy?.(columnIdentifiers),
-              requestedFields: Array.from(requestedFields),
-              reverse,
-              where: where?.(columnIdentifiers),
-            });
+            return JSON.stringify(
+              {
+                cursor,
+                limit,
+                offset,
+                orderBy: orderBy?.(columnIdentifiers),
+                requestedFields: Array.from(requestedFields),
+                reverse,
+                where: where?.(columnIdentifiers),
+              },
+              (_key, value) => (typeof value === "bigint" ? { $bigint: String(value) } : value),
+            );
           },
         },
       );
